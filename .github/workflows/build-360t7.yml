@@ -211,9 +211,13 @@ jobs:
             -exec cp -v {} ../output/ \;
           cp .config ../output/config-360t7.txt
           cp "$GITHUB_WORKSPACE/scripts/customize.sh" ../output/customize.sh.txt
+          # 上游已产出 sha256sums，切勿再生成 SHA256SUMS：
+          # GitHub Release 的资产名不区分大小写，二者会冲突（HTTP 422 ReleaseAsset.name already exists）
+          test -f ../output/sha256sums || { echo "::error::缺少 sha256sums"; exit 1; }
           echo "===== output ====="
           ls -lh ../output
-          sha256sum ../output/* > ../output/SHA256SUMS || true
+          echo "===== sha256sums ====="
+          cat ../output/sha256sums
 
       - name: 上传 Artifacts
         if: success()
