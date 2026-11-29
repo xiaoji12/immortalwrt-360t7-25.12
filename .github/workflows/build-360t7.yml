@@ -20,8 +20,8 @@ on:
         default: true
   push:
     branches: [main]
+    # 只对脚本 / 定制文件改动触发；改工作流本身不触发（避免排错时反复占用 Runner）
     paths:
-      - '.github/workflows/build-360t7.yml'
       - 'scripts/**'
       - 'files/**'
 
@@ -226,22 +226,26 @@ jobs:
 
       - name: 创建 Release
         if: success() && (github.event_name == 'push' || inputs.publish_release == true)
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: 360t7-${{ github.run_number }}-${{ github.run_attempt }}
-          name: 360T7 ImmortalWrt 25.12 #${{ github.run_number }}
-          body: |
-            自动编译：奇虎 360T7（MT7981B）
-
-            - 源码：`${{ env.SOURCE_REPO }}` @ `${{ env.SOURCE_BRANCH }}`
-            - 底板：`${{ env.BASE_DEFCONFIG }}`（MTK 闭源无线，未替换 mt76）
-            - 机型：`qihoo_360t7` / `qihoo_360t7-ubi`（镜像均为 `sysupgrade.itb`）
-            - 提交：`${{ github.sha }}`
-
-            刷机前请确认 U-Boot 分区布局与设备变体一致。
-          files: output/*
-          draft: false
-          prerelease: false
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # 用 gh CLI 发布，行为确定；softprops 的 overwrite_files 在更新资产时会 404
+          TAG="360t7-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
+          {
+            echo "自动编译：奇虎 360T7（MT7981B）"
+            echo
+            echo "- 源码：\`${SOURCE_REPO}\` @ \`${SOURCE_BRANCH}\`"
+            echo "- 底板：\`${BASE_DEFCONFIG}\`（MTK 闭源无线，未替换 mt76）"
+            echo "- 机型：\`qihoo_360t7\` / \`qihoo_360t7-ubi\`（镜像均为 \`sysupgrade.itb\`）"
+            echo "- 提交：\`${GITHUB_SHA}\`"
+            echo
+            echo "刷机前请确认 U-Boot 分区布局与设备变体一致。"
+          } > notes.md
+          gh release create "$TAG" output/* \
+            --title "360T7 ImmortalWrt 25.12 #${GITHUB_RUN_NUMBER}" \
+            --notes-file notes.md \
+            --latest
+          echo "release: $TAG"
 
       # ---------- 11. 失败时留存日志 ----------
       - name: 失败时上传编译日志
@@ -254,6 +258,7 @@ jobs:
             openwrt/.config
           if-no-files-found: warn
           retention-days: 14
+          include-hidden-files: true
 
       - name: 失败摘要
         if: failure()
