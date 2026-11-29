@@ -58,6 +58,12 @@ sed -i -E \
   -e '/^CONFIG_PACKAGE_.*_INCLUDE_(Xray|V2ray|Trojan|Shadowsocks|ShadowsocksR|Simple_Obfs|Haproxy|ChinaDNS|NaiveProxy|Hysteria)/d' \
   "$CFG"
 
+# 显式关闭已知代理插件（上游 luci feed 自带源码，只是不选中；其 INCLUDE_* 子项与镜像无关）
+for p in luci-app-passwall luci-app-openclash luci-app-homeproxy \
+         luci-app-ssr-plus luci-app-nikki luci-app-vssr luci-app-bypass ; do
+  unset_opt "CONFIG_PACKAGE_${p}"
+done
+
 # ---------- 2. 只保留 360T7 的两个变体 ----------
 log "关闭除 360T7 之外的全部 MT7981 机型"
 # 把所有 CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_xxx=y 改为 is not set

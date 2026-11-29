@@ -104,13 +104,23 @@ need_y CONFIG_PACKAGE_kmod-nft-nat
 
 echo
 echo "================ 6. 禁止项：代理 / Docker / 网盘 ================"
-FORBIDDEN_RE='^CONFIG_PACKAGE_.*(passwall|ssr-plus|vssr|openclash|nikki|homeproxy|shadowsocks|v2ray|xray|trojan|sing-box|naiveproxy|hysteria|docker|dockerd|containerd|alist|clouddrive|rclone).*=y$'
-HIT="$(grep -E "$FORBIDDEN_RE" "$CFG" || true)"
+# 只看“真正被选中的包”（=y），并排除 *_INCLUDE_* 子选项：
+# 上游 luci feed 自带 luci-app-passwall 等源码，其 Config.in 会生成 INCLUDE_* 布尔项，
+# 这些子选项即使 =y 也不会安装任何插件本体，不能作为“已集成代理”的依据。
+HIT="$(grep -E '^CONFIG_PACKAGE_[A-Za-z0-9._+-]+=y$' "$CFG" \
+  | grep -v '_INCLUDE_' \
+  | grep -Ei '(passwall|ssr-plus|vssr|openclash|nikki|homeproxy|shadowsocks|v2ray|xray|trojan|sing-box|naiveproxy|hysteria|clash|docker|dockerd|containerd|alist|clouddrive|rclone)' \
+  || true)"
 if [[ -n "$HIT" ]]; then
   bad "存在被禁止的插件" "$(echo "$HIT" | tr '\n' ' ')"
 else
-  ok "无代理 / Docker / 网盘类插件"
+  ok "无代理 / Docker / 网盘类插件被选中"
 fi
+
+# 逐个确认已知代理插件“未选中”
+for p in luci-app-passwall luci-app-openclash luci-app-homeproxy luci-app-ssr-plus luci-app-nikki luci-app-vssr luci-app-bypass; do
+  need_absent "CONFIG_PACKAGE_${p}"
+done
 # 反向确认：驱动没被替换成开源 mt76
 if grep -qx 'CONFIG_PACKAGE_kmod-mt7915e=y' "$CFG" || grep -qx 'CONFIG_PACKAGE_kmod-mt76-core=y' "$CFG"; then
   bad "检测到开源 mt76 驱动" "与闭源 mt_wifi 冲突"
