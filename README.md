@@ -3,6 +3,9 @@
 奇虎 360T7（MT7981B，128MB NAND / 256MB RAM）专用 ImmortalWrt 固件自动编译仓库。
 目标是 **Wi-Fi 信号尽可能强 + 系统极致精简**：只保留拨号上网、IPv6、DDNS、UPnP、FullCone NAT，其余一律不装。
 
+> **状态**：CI 已全绿（[run #6](https://github.com/xiaoji12/immortalwrt-360t7-25.12/actions/runs/46312304623)，61 分钟，88 项编译前断言全通过）。
+> 最新固件：[Release 360t7-6-1](https://github.com/xiaoji12/immortalwrt-360t7-25.12/releases/tag/360t7-6-1)。
+
 ## 一、技术底座
 
 | 项目 | 取值 |
