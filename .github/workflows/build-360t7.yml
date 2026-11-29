@@ -124,14 +124,34 @@ jobs:
           cd openwrt
           ./scripts/feeds update -a
           ./scripts/feeds install -a
-          # 关键包必须能在 feeds 中找到，否则说明包名已变更
-          for p in ddns-go luci-app-ddns-go luci-app-upnp miniupnpd; do
-            if ./scripts/feeds list -n | grep -qx "$p"; then
-              echo "OK   feed 中存在 $p"
+
+          # 用索引 + 已软链的源目录双重校验（feeds list 输出格式随版本变化，不可靠）
+          ls -l feeds/*.index
+          check_pkg() {
+            local name="$1" feed="$2"
+            if grep -q "^Package: ${name}$" feeds/*.index 2>/dev/null \
+               || [ -e "package/feeds/${feed}/${name}" ]; then
+              echo "OK   ${name}"
             else
-              echo "::error::feeds 中找不到 $p（包名可能已变更）"; exit 1
+              echo "::error::找不到 ${name}（包名可能已变更）"; return 1
             fi
-          done
+          }
+          check_pkg ddns-go packages
+          check_pkg luci-app-ddns-go luci
+          check_pkg luci-app-upnp luci
+
+          # 变体包：索引里是 miniupnpd-nftables，源目录名为 miniupnpd
+          if grep -q "^Package: miniupnpd-nftables$" feeds/*.index 2>/dev/null \
+             || grep -q 'define Package/miniupnpd-nftables' feeds/packages/net/miniupnpd/Makefile; then
+            echo "OK   miniupnpd-nftables"
+          else
+            echo "::error::找不到 miniupnpd-nftables 变体"; exit 1
+          fi
+
+          # 核心源码内的包（不在 feeds）：全锥 NAT 内核模块
+          test -f package/network/utils/fullconenat-nft/Makefile \
+            || { echo "::error::上游缺少 fullconenat-nft（kmod-nft-fullcone 来源）"; exit 1; }
+          echo "OK   核心源码中存在 package/network/utils/fullconenat-nft"
 
       # ---------- 6. 生成 .config ----------
       - name: 以 MT7981 闭源模板为底板并定制
